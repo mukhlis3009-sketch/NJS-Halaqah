@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pencatat Klik Nama</title>
+<style>
+  body { font-family: sans-serif; padding: 15px; background: #f4f6f9; margin: 0; padding-bottom: 40px; }
+  h2 { font-size: 1.2rem; color: #333; text-align: center; margin-bottom: 15px; }
+  .kontrol { display: flex; gap: 8px; margin-bottom: 15px; }
+  input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+  button.tambah { background: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 6px; font-weight: bold; }
+  
+  .kartu { background: white; padding: 14px; border-radius: 8px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: all 0.2s ease; }
+  .nama-btn { width: 100%; background: #007bff; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 1.05rem; font-weight: bold; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+  .nama-btn:active { background: #0056b3; }
+  
+  .badge-rank { background: rgba(255, 255, 255, 0.25); padding: 3px 8px; border-radius: 4px; font-size: 0.85rem; }
+  .top-1 .nama-btn { background: #28a745; }
+  
+  .info { margin-top: 8px; font-size: 0.9rem; color: #444; line-height: 1.5; }
+  .riwayat { font-size: 0.8rem; color: #777; margin-top: 4px; word-wrap: break-word; }
+
+  .kotak-catatan { margin-top: 10px; }
+  .input-catatan { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #dcdcdc; border-radius: 5px; font-size: 0.88rem; background: #fafafa; color: #333; }
+  .input-catatan:focus { outline: none; border-color: #007bff; background: #fff; }
+  
+  .aksi-kartu { display: flex; gap: 8px; margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+  .btn-undo { flex: 1; background: #ffc107; color: #212529; border: none; padding: 8px; border-radius: 5px; font-size: 0.85rem; font-weight: bold; }
+  .btn-undo:disabled { background: #e9ecef; color: #adb5bd; }
+  .btn-hapus-orang { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 8px 12px; border-radius: 5px; font-size: 0.85rem; font-weight: bold; }
+
+  .aksi-bawah { display: flex; flex-direction: column; gap: 10px; margin-top: 25px; }
+  .btn-wa { background: #25D366; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 1rem; font-weight: bold; }
+  .btn-salin { background: #6c757d; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 1rem; font-weight: bold; }
+  .btn-reset { background: #dc3545; color: white; border: none; padding: 10px; border-radius: 6px; font-size: 0.9rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<h2>Daftar Klik Nama (Terbanyak di Atas)</h2>
+
+<div class="kontrol">
+  <input type="text" id="inputNama" placeholder="Ketik nama baru...">
+  <button class="tambah" onclick="tambahNama()">+ Tambah</button>
+</div>
+
+<div id="daftarKartu"></div>
+
+<div class="aksi-bawah">
+  <button class="btn-wa" onclick="kirimWA()">📲 Bagikan ke WhatsApp</button>
+  <button class="btn-salin" onclick="salinRekap()">📋 Salin Teks Rekap</button>
+  <button class="btn-reset" onclick="resetSemua()">🗑️ Reset Semua Hitungan & Catatan</button>
+</div>
+
+<script>
+  let dataOrang = JSON.parse(localStorage.getItem('dataKlikNama')) || [
+    { nama: "Budi Santoso", klik: 0, riwayatLengkap: [], riwayatJam: [], catatan: "" },
+    { nama: "Siti Aminah", klik: 0, riwayatLengkap: [], riwayatJam: [], catatan: "" },
+    { nama: "Andi Wijaya", klik: 0, riwayatLengkap: [], riwayatJam: [], catatan: "" }
+  ];
+
+  function urutkanData() {
+    dataOrang.sort((a, b) => b.klik - a.klik);
+  }
+
+  function simpanData() {
+    urutkanData();
+    localStorage.setItem('dataKlikNama', JSON.stringify(dataOrang));
+  }
+
+  function tampilkan() {
+    urutkanData();
+    const wadah = document.getElementById('daftarKartu');
+    wadah.innerHTML = '';
+    
+    dataOrang.forEach((orang, index) => {
+      if (!orang.riwayatLengkap) orang.riwayatLengkap = [];
+      if (!orang.riwayatJam) orang.riwayatJam = [];
+      if (orang.catatan === undefined) orang.catatan = "";
+
+      const waktuTerakhir = orang.riwayatLengkap.length > 0 
+        ? orang.riwayatLengkap[orang.riwayatLengkap.length - 1] 
+        : "-";
+
+      const kelasPeringkat = (index === 0 && orang.klik > 0) ? 'top-1' : '';
+
+      wadah.innerHTML += `
+        <div class="kartu ${kelasPeringkat}">
+          <button class="nama-btn" onclick="klikNama(${index})">
+            <span>👆 ${orang.nama}</span>
+            <span class="badge-rank">#${index + 1} (${orang.klik}x)</span>
+          </button>
+          <div class="info">
+            <strong>Jumlah Klik:</strong> ${orang.klik} kali<br>
+            <strong>Klik Terakhir:</strong> ${waktuTerakhir}
+          </div>
+          <div class="riwayat"><strong>Jejak Waktu:</strong> ${orang.riwayatJam.length > 0 ? orang.riwayatJam.join(', ') : '-'}</div>
+          
+          <div class="kotak-catatan">
+            <input type="text" class="input-catatan" placeholder="📝 Tulis catatan untuk ${orang.nama}..." value="${orang.catatan.replace(/"/g, '&quot;')}" oninput="ubahCatatan(${index}, this.value)">
+          </div>
+
+          <div class="aksi-kartu">
+            <button class="btn-undo" onclick="undoKlik(${index})" ${orang.klik === 0 ? 'disabled' : ''}>↩️ Batal Klik Terakhir</button>
+            <button class="btn-hapus-orang" onclick="hapusOrang(${index})">🗑️ Hapus Nama</button>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  function ubahCatatan(index, teksBaru) {
+    dataOrang[index].catatan = teksBaru;
+    localStorage.setItem('dataKlikNama', JSON.stringify(dataOrang));
+  }
+
+  function klikNama(index) {
+    const sekarang = new Date();
+    const tglJam = sekarang.toLocaleDateString('id-ID') + ' ' + sekarang.toLocaleTimeString('id-ID');
+    const jam = sekarang.toLocaleTimeString('id-ID');
+
+    dataOrang[index].klik += 1;
+    dataOrang[index].riwayatLengkap.push(tglJam);
+    dataOrang[index].riwayatJam.push(jam);
+
+    simpanData();
+    tampilkan();
+  }
+
+  function undoKlik(index) {
+    if (dataOrang[index].klik > 0) {
+      dataOrang[index].klik -= 1;
+      dataOrang[index].riwayatLengkap.pop();
+      dataOrang[index].riwayatJam.pop();
+      simpanData();
+      tampilkan();
+    }
+  }
+
+  function hapusOrang(index) {
+    const namaTarget = dataOrang[index].nama;
+    if (confirm(`Yakin ingin menghapus "${namaTarget}" dari daftar?`)) {
+      dataOrang.splice(index, 1);
+      simpanData();
+      tampilkan();
+    }
+  }
+
+  function tambahNama() {
+    const input = document.getElementById('inputNama');
+    const namaBaru = input.value.trim();
+    if (namaBaru !== "") {
+      dataOrang.push({ nama: namaBaru, klik: 0, riwayatLengkap: [], riwayatJam: [], catatan: "" });
+      input.value = "";
+      simpanData();
+      tampilkan();
+    }
+  }
+
+  function buatTeksRekap() {
+    urutkanData();
+    const tglHariIni = new Date().toLocaleDateString('id-ID');
+    let teks = `*REKAP DATA KLIK - URUTAN TERBANYAK (${tglHariIni})*\n\n`;
+    
+    dataOrang.forEach((orang, i) => {
+      const waktuTerakhir = orang.riwayatLengkap && orang.riwayatLengkap.length > 0 
+        ? orang.riwayatLengkap[orang.riwayatLengkap.length - 1] 
+        : "-";
+      teks += `${i + 1}. *${orang.nama}* (${orang.klik}x)\n`;
+      teks += `   • Terakhir: ${waktuTerakhir}\n`;
+      if (orang.riwayatJam && orang.riwayatJam.length > 0) {
+        teks += `   • Riwayat Jam: ${orang.riwayatJam.join(', ')}\n`;
+      }
+      if (orang.catatan && orang.catatan.trim() !== "") {
+        teks += `   • Catatan: _${orang.catatan.trim()}_\n`;
+      }
+      teks += `\n`;
+    });
+    return teks;
+  }
+
+  // Perbaikan fungsi kirim WA khusus untuk Android (file lokal)
+  function kirimWA() {
+    const teks = buatTeksRekap();
+    
+    // Cara 1: Gunakan menu Share bawaan HP Android jika didukung
+    if (navigator.share) {
+      navigator.share({
+        title: 'Rekap Data Klik',
+        text: teks
+      }).catch(() => {});
+    } else {
+      // Cara 2: Panggil aplikasi WhatsApp secara langsung
+      window.location.href = "whatsapp://send?text=" + encodeURIComponent(teks);
+    }
+  }
+
+  // Perbaikan fungsi salin agar tetap jalan di file lokal tanpa HTTPS
+  function salinRekap() {
+    const teks = buatTeksRekap();
+    const areaSementara = document.createElement("textarea");
+    areaSementara.value = teks;
+    document.body.appendChild(areaSementara);
+    areaSementara.select();
+    document.execCommand("copy");
+    document.body.removeChild(areaSementara);
+    alert("Rekap berhasil disalin! Silakan tempel (paste) di WhatsApp.");
+  }
+
+  function resetSemua() {
+    if (confirm("Yakin ingin mereset semua hitungan, waktu, dan menghapus semua catatan?")) {
+      dataOrang.forEach(o => { 
+        o.klik = 0; 
+        o.riwayatLengkap = []; 
+        o.riwayatJam = []; 
+        o.catatan = ""; 
+      });
+      simpanData();
+      tampilkan();
+    }
+  }
+
+  tampilkan();
+</script>
+</body>
+</html>
